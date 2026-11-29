@@ -85,9 +85,9 @@ jobs:
           uci set wireless.radio1.htmode='HE160'
           uci set wireless.radio1.txpower='__RA74_DEFAULT_TXPOWER__'
 
-          # Apply mixed WPA2-PSK/WPA3-SAE to AP interfaces on both radios.
-          # Keep each interface's existing SSID and key unchanged. With
-          # sae-mixed, OpenWrt/hostapd uses RSN with CCMP by default.
+          # Apply WPA2-PSK (AES/CCMP) to AP interfaces on both radios.
+          # Keep each interface's existing SSID and key unchanged. Retain
+          # optional PMF and 802.11v BSS transition support.
           radio0_aps=0
           radio1_aps=0
           for section in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
@@ -98,8 +98,10 @@ jobs:
               radio0|radio1) ;;
               *) continue ;;
             esac
-            uci set "wireless.$section.encryption=sae-mixed"
+            uci set "wireless.$section.encryption=psk2"
+            uci set "wireless.$section.cipher=ccmp"
             uci set "wireless.$section.ieee80211w=1"
+            uci set "wireless.$section.bss_transition=1"
             case "$device" in
               radio0) radio0_aps=$((radio0_aps + 1)) ;;
               radio1) radio1_aps=$((radio1_aps + 1)) ;;
@@ -274,8 +276,10 @@ jobs:
             echo "::error::Unexpanded RA74 TX power placeholder remains in wireless defaults."
             exit 1
           fi
-          grep -Fq 'uci set "wireless.$section.encryption=sae-mixed"' "$WIRELESS_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.encryption=psk2"' "$WIRELESS_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.cipher=ccmp"' "$WIRELESS_DEFAULTS"
           grep -Fq 'uci set "wireless.$section.ieee80211w=1"' "$WIRELESS_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.bss_transition=1"' "$WIRELESS_DEFAULTS"
           grep -Fq 'No AP interface found on radio0' "$WIRELESS_DEFAULTS"
           grep -Fq 'No AP interface found on radio1' "$WIRELESS_DEFAULTS"
           sh -n "$WIRELESS_DEFAULTS"
@@ -629,8 +633,10 @@ jobs:
 
           # Verify the complete first-boot radio/security defaults in the actual rootfs.
           WIFI_DEFAULTS="$ROOTFS/etc/uci-defaults/99-ra74-wireless"
-          grep -Fq 'uci set "wireless.$section.encryption=sae-mixed"' "$WIFI_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.encryption=psk2"' "$WIFI_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.cipher=ccmp"' "$WIFI_DEFAULTS"
           grep -Fq 'uci set "wireless.$section.ieee80211w=1"' "$WIFI_DEFAULTS"
+          grep -Fq 'uci set "wireless.$section.bss_transition=1"' "$WIFI_DEFAULTS"
           sh -n "$WIFI_DEFAULTS"
 
           # Confirm that the RA74 DTS exposes both GMACs and the QCA8337's
